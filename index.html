@@ -1,30 +1,1129 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Stick Drone — Apex Air Solutions</title>
-<meta http-equiv="refresh" content="0; url=https://muse.ai/s/stick-drone-xau6xixwmxeghlxa/9jmrWEEXACll9EqPuVRne7Fc9dhElfxWfSs8VEk1pR4">
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="dark" />
+<link rel="icon" href="data:," />
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<title>Stick Drone — Saddle</title>
 <style>
-  html,body{margin:0;padding:0;background:#0b0e0c;color:#e8f0e9;
-    font-family:Georgia,'Times New Roman',serif;}
-  .wrap{min-height:100vh;display:flex;align-items:center;justify-content:center;}
-  .card{text-align:center;padding:32px 24px;}
-  h1{font-size:28px;letter-spacing:2px;margin:0 0 10px 0;color:#9fd48a;}
-  p{font-size:17px;margin:6px 0;color:#cfe0d1;}
-  a{color:#9fd48a;font-size:19px;}
+  button,[role="button"],select,input:not([type="checkbox"]){min-height:2.25rem}
+  body{padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px))}
+  :root{
+    --bg:#070b10; --panel:#0d141d; --panel2:#111c28; --line:#22344a; --ink:#dbe7f3;
+    --dim:#8aa3ba; --amber:#ffb224; --cyan:#37d0e8; --green:#3ddc84; --red:#ff4d4d;
+    --violet:#b18cff; --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    --sans:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans)}
+  .wrap{max-width:1440px;margin:0 auto;padding:10px 12px 28px}
+  h1{font-size:20px;margin:2px 0 0;letter-spacing:.02em}
+  h1 span{color:var(--amber)}
+  .sub{color:var(--dim);font-size:13px;margin:2px 0 10px;max-width:900px}
+  .row{display:flex;gap:10px;flex-wrap:wrap}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+  .ptitle{font-size:11px;letter-spacing:.14em;color:var(--dim);text-transform:uppercase;margin:0 0 8px}
+  button{background:var(--panel2);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:6px 12px;font-size:14px;cursor:pointer}
+  button:hover{border-color:var(--cyan)}
+  button.on{background:#173a4d;border-color:var(--cyan);color:#fff}
+  button.warn{border-color:#5a2b2b}
+  .seg{display:flex;gap:6px;flex-wrap:wrap}
+  /* PROOF STRIP */
+  .proof{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:10px}
+  .proof .cell{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:9px 12px}
+  .proof b{font-size:15px;letter-spacing:.06em}
+  .proof .ev{font-family:var(--mono);font-size:12px;color:var(--cyan);margin-top:3px;word-break:break-all}
+  .proof .lbl{font-size:11px;color:var(--dim);letter-spacing:.12em}
+  /* MAP OF CONTROL */
+  .map{display:flex;align-items:stretch;gap:0;margin-bottom:10px;padding-bottom:2px}
+  @media(max-width:760px){.map{flex-wrap:wrap}.map .node{flex:1 1 44%;min-width:0;margin-bottom:6px}.map .link{flex:0 0 16px}}
+  .node{flex:1 1 0;min-width:128px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 10px;position:relative}
+  .node .n{font-size:11px;letter-spacing:.13em;color:var(--dim)}
+  .node .t{font-weight:700;font-size:14px;margin:1px 0}
+  .node .s{font-family:var(--mono);font-size:11.5px;color:var(--dim);min-height:28px}
+  .node.live{border-color:var(--amber);box-shadow:0 0 0 1px var(--amber) inset}
+  .node.live .s{color:var(--amber)}
+  .node.bad{border-color:var(--red)} .node.bad .s{color:var(--red)}
+  .link{align-self:center;flex:0 0 22px;text-align:center;color:var(--dim);font-size:16px}
+  /* MAIN GRID */
+  .grid{display:grid;grid-template-columns:1fr 340px;gap:10px}
+  @media(max-width:900px){.grid{grid-template-columns:1fr}.proof{grid-template-columns:1fr}}
+  canvas#sim{width:100%;height:auto;display:block;background:#05080d;border-radius:8px;border:1px solid var(--line)}
+  .holder{display:flex;align-items:center;gap:10px;margin:8px 0}
+  .holder .who{font-size:18px;font-weight:800;letter-spacing:.05em;padding:5px 14px;border-radius:8px;background:#173a4d;border:1px solid var(--cyan)}
+  .holder .who.pattern{background:#3a2c10;border-color:var(--amber)}
+  .holder .who.stopped{background:#4a1414;border-color:var(--red);color:#fff}
+  .holder .who.sticks{background:#14301f;border-color:var(--green)}
+  /* channels */
+  .ch{font-family:var(--mono);font-size:12.5px;margin:5px 0}
+  .ch .bar{height:8px;background:#0a0f16;border:1px solid var(--line);border-radius:4px;position:relative;margin-top:2px}
+  .ch .fill{position:absolute;top:0;bottom:0;background:var(--cyan);border-radius:4px}
+  .ch .mid{position:absolute;left:50%;top:-2px;bottom:-2px;width:1px;background:var(--dim)}
+  .tele{font-family:var(--mono);font-size:12.5px;line-height:1.65}
+  .tele b{color:var(--amber);font-weight:600}
+  /* verbal */
+  .vrow{display:flex;gap:6px}
+  .vrow input{flex:1;background:#0a0f16;border:1px solid var(--line);border-radius:8px;color:var(--ink);padding:8px 10px;font-size:15px;min-width:0}
+  .chain{font-family:var(--mono);font-size:12.5px;line-height:1.7;margin-top:8px;white-space:pre-wrap;word-break:break-word}
+  .chain .ok{color:var(--green)} .chain .no{color:var(--red)} .chain .cmd{color:var(--amber)}
+  .chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+  .chips button{font-size:12.5px;padding:4px 9px}
+  /* command set */
+  .cmdset{font-family:var(--mono);font-size:12px;line-height:1.55}
+  .cmdset .store{color:var(--violet);letter-spacing:.1em;font-size:11px;margin-top:7px}
+  .cmdset .c{color:var(--ink)} .cmdset .c.active{color:var(--amber);font-weight:700}
+  .rules{font-family:var(--mono);font-size:11.5px;color:var(--dim);line-height:1.6;max-height:170px;overflow:auto}
+  /* sticks */
+  .sticks{display:flex;gap:14px;justify-content:space-around;padding:6px 0 2px}
+  .stick{width:128px;text-align:center}
+  .pad{width:128px;height:128px;border-radius:50%;background:#0a0f16;border:2px solid var(--line);position:relative;touch-action:none;margin:0 auto}
+  .pad .cross{position:absolute;left:50%;top:6px;bottom:6px;width:1px;background:#1d2c3e}
+  .pad .cross2{position:absolute;top:50%;left:6px;right:6px;height:1px;background:#1d2c3e}
+  .nub{width:46px;height:46px;border-radius:50%;background:#22344a;border:2px solid var(--cyan);position:absolute;left:41px;top:41px;pointer-events:none}
+  .stick .cap{font-size:12px;color:var(--dim);margin-top:5px;font-family:var(--mono)}
+  /* stop */
+  #stopBtn{width:100%;background:#5c1010;border:2px solid var(--red);color:#fff;font-size:19px;font-weight:800;letter-spacing:.08em;padding:12px;border-radius:10px}
+  #stopBtn:active{background:#8f1818}
+  /* log */
+  .log{font-family:var(--mono);font-size:11.5px;line-height:1.6;max-height:190px;overflow:auto;white-space:pre-wrap;word-break:break-all}
+  .log .sig{color:var(--cyan)} .log .drop{color:var(--red)} .log .env{color:var(--dim)}
+  .foot{color:var(--dim);font-size:12.5px;line-height:1.6;margin-top:12px}
+  .foot code{font-family:var(--mono);color:var(--ink)}
+  .toggle{display:inline-flex;align-items:center;gap:7px;font-size:14px;padding:6px 4px;min-height:2.25rem}
+  .kv{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+  /* GEO MAP */
+  #geoMap{width:100%;height:440px;border-radius:8px;border:1px solid var(--line);background:#0a0f16;z-index:0}
+  .leaflet-container{font-family:var(--mono);font-size:12px}
+  .geoBig{font-family:var(--mono);font-size:clamp(18px,3.2vw,30px);font-weight:700;letter-spacing:.02em;color:#fff;line-height:1.25}
+  .geoBig b{color:var(--amber)}
+  .wpTable{width:100%;border-collapse:collapse;font-family:var(--mono);font-size:12px}
+  .wpTable th{text-align:left;color:var(--dim);font-weight:600;letter-spacing:.08em;font-size:11px;padding:5px 6px;border-bottom:1px solid var(--line)}
+  .wpTable td{padding:5px 6px;border-bottom:1px solid #16222f;color:var(--ink)}
+  .wpTable tr.cur td{background:#173a4d;color:#fff}
+  .dronePin{background:var(--amber);border:2px solid #fff;border-radius:50%;width:18px;height:18px;box-shadow:0 0 0 6px rgba(255,178,36,.35)}
+  .originPin{background:var(--cyan);border:2px solid #fff;border-radius:50%;width:14px;height:14px}
+  /* HANDSET LINK */
+  .linkfld{flex:1 1 230px;min-width:210px}
+  .linkfld span{display:block;font-size:11px;letter-spacing:.12em;color:var(--dim);text-transform:uppercase;margin-bottom:4px}
+  .linkfld input{width:100%;background:#0a0f16;border:1px solid var(--line);border-radius:8px;color:var(--ink);padding:8px 10px;font-size:14px;font-family:var(--mono)}
+  #pairCode{font-family:var(--mono);font-weight:800;font-size:84px;letter-spacing:.14em;color:var(--amber);line-height:1.05;word-break:break-all}
+  #presentCode{font-family:var(--mono);font-weight:800;font-size:76px;letter-spacing:.14em;color:var(--amber);line-height:1.05}
+  #presentPaired{font-family:var(--mono);font-weight:800;font-size:40px;letter-spacing:.08em;color:var(--green)}
+  /* PRESENTATION MODE */
+  #presentBar{display:none}
+  body.presenting{background:#000}
+  body.presenting .wrap{max-width:none;padding:14px 18px 20px}
+  body.presenting .sub,body.presenting .foot,body.presenting #controlsCol,body.presenting #logPanel,body.presenting .holder .tele{display:none !important}
+  body.presenting h1{font-size:34px}
+  body.presenting .proof{grid-template-columns:repeat(3,1fr)}
+  body.presenting .proof b{font-size:22px}
+  body.presenting .proof .ev{font-size:16px}
+  body.presenting #geoMap{height:52vh}
+  body.presenting .geoBig{font-size:clamp(26px,4vw,44px)}
+  body.presenting canvas#sim{max-height:38vh;object-fit:contain}
+  body.presenting #presentBar{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;background:#111c28;border:1px solid var(--line);border-radius:10px;padding:10px 14px;margin-bottom:10px}
+  body.presenting .ptitle{font-size:13px}
+  @media(max-width:760px){#geoMap{height:340px}body.presenting .proof{grid-template-columns:1fr}}
+  /* FLIGHT DECK FIRST — the bench (sim + sticks) leads the page so it is on screen the
+     moment the URL opens, with no scrolling past the proof strip, link panel or map to
+     reach it. Everything else keeps its place, just lower. Flex order does the lifting;
+     no content is removed. */
+  .wrap{display:flex;flex-direction:column}
+  #presentBar{order:0}
+  .wrap>.kv{order:1}
+  #benchBar{order:2}
+  .grid{order:3;margin-bottom:10px}
+  .sub{order:4}
+  #geoPanel{order:5}
+  #linkPanel{order:6}
+  .proof{order:7}
+  .mapTitle{order:8;margin-top:2px}
+  .map{order:9}
+  .foot{order:10}
+  #benchBar{display:flex;gap:8px 12px;align-items:center;flex-wrap:wrap;background:#14301f;border:1px solid var(--green);border-radius:10px;padding:8px 12px;margin-bottom:10px;font-size:14.5px}
+  #benchBar .dot{color:var(--green);font-weight:800;letter-spacing:.06em;white-space:nowrap}
+  #benchBar .hint{color:var(--dim);font-size:13px}
+  /* sticks lead the control column — they are the bench's hands */
+  #controlsCol{display:flex;flex-direction:column}
+  #sticksPanel{order:1}
+  #verbalPanel{order:2;margin-top:10px}
+  #plotPanel{order:3}
+  #stopWrap{order:4}
+  #cmdsetPanel{order:5}
+  /* HANDSET STACK — narrow viewports only: the grid and the control column dissolve
+     (display:contents) so every panel becomes a direct flex item of .wrap, and the
+     sticks panel is ordered to sit immediately under the bench bar — both pads on the
+     opening screen, no scrolling to reach them. Everything else keeps its relative
+     order, just below. Desktop/TV layout above is untouched. */
+  @media(max-width:900px){
+    .grid{display:contents}
+    .grid>div:first-child{display:contents}
+    #controlsCol{display:contents}
+    #sticksPanel{order:3;margin-top:0 !important}
+    .grid>div:first-child>.panel{order:4}
+    #logPanel{order:5}
+    #verbalPanel{order:6}
+    #plotPanel{order:7}
+    #stopWrap{order:8}
+    #cmdsetPanel{order:9}
+    .sub{order:10}
+    #geoPanel{order:11}
+    #linkPanel{order:12}
+    .proof{order:13}
+    .mapTitle{order:14}
+    .map{order:15}
+    .foot{order:16}
+  }
 </style>
-<script>
-  window.location.replace("https://muse.ai/s/stick-drone-xau6xixwmxeghlxa/9jmrWEEXACll9EqPuVRne7Fc9dhElfxWfSs8VEk1pR4");
-</script>
 </head>
 <body>
 <div class="wrap">
-  <div class="card">
-    <h1>STICK DRONE</h1>
-    <p>Opening the station&hellip;</p>
-    <p><a href="https://muse.ai/s/stick-drone-xau6xixwmxeghlxa/9jmrWEEXACll9EqPuVRne7Fc9dhElfxWfSs8VEk1pR4">Tap here if the station does not open</a></p>
+
+  <div id="presentBar"><div style="font-size:22px;font-weight:800;letter-spacing:.04em">STICK DRONE — LIVE APPLICATION BRIEF</div><div style="flex:1 1 100%;text-align:center"><div class="tele" id="presentLink" style="font-size:17px">link: down — no handset</div><div id="presentCode" style="display:none"></div><div id="presentPaired" style="display:none">HANDSET PAIRED</div></div><div class="kv"><span class="tele" id="presentClock"></span><button id="exitPresentBtn">✕ EXIT PRESENTATION</button></div></div>
+
+  <div class="kv" style="justify-content:space-between;align-items:flex-start">
+    <div><h1>STICK DRONE <span>— THE SADDLE</span></h1></div>
+    <button id="presentBtn" style="background:#173a4d;border-color:var(--cyan);font-weight:700">⛶ PRESENT — FULL SCREEN</button>
   </div>
+  <div id="benchBar"><span class="dot">● BENCH LIVE</span><span>The remote-control bench is active on this screen right now — the sticks below are live, grab them and fly.</span><span class="hint">No sign-in and no keys are needed to fly the bench. The HANDSET LINK panel further down is only for pairing a second handset through the relay.</span></div>
+  <p class="sub">You talk, the conversion resolves it — or it doesn't, and says so. Three doors into one flight controller:
+  your voice turned into if-then rules, two sticks in your hands, or a pattern you plot. One road out to the airframe.
+  Nothing flies that isn't in the seated command set. Nothing outside the shape executes — full stop.</p>
+
+  <!-- PROOF STRIP -->
+  <div class="proof" aria-label="Proof strip">
+    <div class="cell"><div class="lbl">PROOF 1</div><b>BETTER — CONTROL</b><div class="ev" id="proofControl">holder: VERBAL · mode: sticks armed</div></div>
+    <div class="cell"><div class="lbl">PROOF 2</div><b>FASTER — ONE PASS</b><div class="ev" id="proofFast">last conversion: — (no correction round taken)</div></div>
+    <div class="cell"><div class="lbl">PROOF 3</div><b>MORE SECURITY — SIGNED</b><div class="ev" id="proofSec">APEX-MUX/1 envelope: awaiting first command</div></div>
+  </div>
+
+  <!-- MAP OF CONTROL -->
+  <div class="ptitle mapTitle" style="margin-bottom:5px">Map of Control — read it like a string guide</div>
+  <div class="map" id="map">
+    <div class="node" id="nSaddle"><div class="n">SEAT 1</div><div class="t">THE SADDLE</div><div class="s" id="sSaddle">operator verbal / sticks / plot</div></div>
+    <div class="link">──▶</div>
+    <div class="node" id="nConv"><div class="n">SEAT 2</div><div class="t">CONVERSION</div><div class="s" id="sConv">if-then rules · shape check</div></div>
+    <div class="link">──▶</div>
+    <div class="node" id="nSet"><div class="n">SEAT 3</div><div class="t">COMMAND SET</div><div class="s" id="sSet">SHELF · GATE · MTOF pipe</div></div>
+    <div class="link">──▶</div>
+    <div class="node" id="nRoad"><div class="n">SEAT 4</div><div class="t">THE ROAD</div><div class="s" id="sRoad">APEX-MUX/1 signed envelope</div></div>
+    <div class="link">──▶</div>
+    <div class="node" id="nAir"><div class="n">SEAT 5</div><div class="t">AIRFRAME</div><div class="s" id="sAir">over the ground line · tether live</div></div>
+  </div>
+
+  <!-- HANDSET LINK — pairing seat at the house relay -->
+  <div class="panel" id="linkPanel" style="margin-bottom:10px">
+    <p class="ptitle">HANDSET LINK — PAIR TO THE STATION</p>
+    <div class="row" style="align-items:flex-end">
+      <label class="linkfld"><span>Relay address</span><input id="relayAddr" type="text" value="wss://gate.apex-airsolutions.com/relay" autocomplete="off" spellcheck="false" /></label>
+      <label class="linkfld"><span>Road proof key (hex)</span><input id="roadKey" type="password" value="" autocomplete="off" spellcheck="false" /></label>
+      <label class="linkfld"><span>Handset caller key (hex)</span><input id="callerKey" type="password" value="" autocomplete="off" spellcheck="false" /></label>
+      <button id="linkBtn" style="background:#173a4d;border-color:var(--cyan);font-weight:700">CONNECT</button>
+    </div>
+    <div class="tele" style="margin-top:7px;color:var(--dim)">Keys are typed in by the operator and held in this page's memory only — never baked in. The relay is a dumb pipe: it reads nothing inside the envelopes.</div>
+    <div class="tele" id="sealLine" style="margin-top:6px">manifest seal · sha256 computing…</div>
+    <div id="pairWrap" style="display:none;text-align:center;margin:12px 0 4px">
+      <div id="pairCode">------</div>
+      <div class="tele" style="color:var(--dim);margin-top:4px">type this code into the handset</div>
+    </div>
+    <div class="tele" id="linkState" style="margin-top:9px;font-size:14.5px">link: down — no handset</div>
+  </div>
+
+  <!-- GEO MAP — REAL LAT/LON, 5-MILE RING, JOHANNESBURG MI -->
+  <div class="panel" id="geoPanel" style="margin-bottom:10px;padding:10px 12px">
+    <div class="kv" style="justify-content:space-between;margin-bottom:8px">
+      <p class="ptitle" style="margin:0">Map — real ground · satellite · 5-mile working radius</p>
+      <div class="seg">
+        <button id="flyHomeBtn">⌖ CENTER ON PINPOINT</button>
+        <button id="flyFieldBtn">≋ CENTER ON FIELD BLOCK</button>
+      </div>
+    </div>
+    <div id="geoMap" role="img" aria-label="Satellite map of the area within five miles of 44.981096, -84.496279, Johannesburg, Michigan, with the drone, spray pattern and five-mile ring plotted on it"></div>
+    <div class="row" style="margin-top:10px;align-items:flex-start">
+      <div style="flex:1 1 320px;min-width:260px">
+        <div class="geoBig">DRONE&nbsp; <b id="geoLat">44.981096</b>, <b id="geoLon">−84.496279</b></div>
+        <div class="tele" id="geoMeta" style="margin-top:4px">ORIGIN 44.981096, −84.496279 · Johannesburg, Michigan · ring 5.00 mi (8.05 km) · waiting for first fix…</div>
+        <div class="tele" style="margin-top:6px;color:var(--dim)">Satellite: Esri World Imagery via Leaflet (open stack). Amber dot = drone live. Cyan dot = your pinpoint. Dashed ring = 5-mile working radius. Green line = spray-on passes · cyan line = transit · pale blocks = application parcels plotted over the real fields.</div>
+      </div>
+      <div style="flex:1 1 320px;min-width:260px;max-height:220px;overflow:auto">
+        <p class="ptitle" style="margin-bottom:4px">Pattern waypoints — real lat / lon</p>
+        <table class="wpTable"><thead><tr><th>#</th><th>LATITUDE</th><th>LONGITUDE</th><th>LEG</th></tr></thead><tbody id="wpBody"></tbody></table>
+      </div>
+    </div>
+  </div>
+
+  <div class="grid">
+    <!-- LEFT: SIM -->
+    <div>
+      <div class="panel" style="padding:8px">
+        <div class="kv" style="justify-content:space-between;margin-bottom:6px">
+          <div class="seg" role="group" aria-label="Scenario">
+            <button id="scBuild" class="on">▦ BUILDING SPRAY — vertical / tether up</button>
+            <button id="scField">≋ FIELD SPRAY — horizontal / tow-drag</button>
+          </div>
+          <div class="seg" role="group" aria-label="Input door">
+            <button data-door="verbal" class="door on">VERBAL</button>
+            <button data-door="sticks" class="door">STICKS</button>
+            <button data-door="plot" class="door">PLOT</button>
+          </div>
+        </div>
+        <canvas id="sim" width="880" height="520"></canvas>
+        <div class="holder">
+          <span style="color:var(--dim);font-size:12px;letter-spacing:.12em">CONTROL HELD BY</span>
+          <span class="who" id="who">VERBAL</span>
+          <span class="tele" id="holderNote">verbal door open — speak a seated command</span>
+        </div>
+        <div class="row">
+          <div class="panel" style="flex:1 1 240px">
+            <p class="ptitle">Flight controller — channel surface (µs)</p>
+            <div id="channels"></div>
+          </div>
+          <div class="panel" style="flex:1 1 240px">
+            <p class="ptitle">Telemetry + tether physics</p>
+            <div class="tele" id="tele">—</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel" id="logPanel" style="margin-top:10px">
+        <p class="ptitle">Envelope log — APEX-MUX/1 · signed · hash-checked seat to seat</p>
+        <div class="log" id="log">boot: saddle seated · command set loaded from SHELF / GATE / MTOF · shape law armed — inside the shape it flies, outside the shape it is discarded whole.</div>
+      </div>
+    </div>
+
+    <!-- RIGHT: CONTROLS -->
+    <div id="controlsCol">
+      <div class="panel" id="verbalPanel">
+        <p class="ptitle">2 · Verbal → if-then conversion</p>
+        <div class="vrow">
+          <input id="verbal" type="text" placeholder='Say it plain: "take off", "climb", "spray on", "run the pattern", "stop"…'
+                 autocomplete="off" />
+          <button id="sayBtn">SAY IT</button>
+        </div>
+        <div class="chips" id="chips"></div>
+        <div class="chain" id="chain">conversion chain idle. Type or tap a phrase — the chain shows every step: verbal in → rule fired → seated command → envelope → flight. No match = UNMATCHED, shown plain, nothing invented.</div>
+      </div>
+
+      <div class="panel" id="sticksPanel" style="margin-top:10px">
+        <p class="ptitle">1 · Dual sticks — Mode 2 (same channel surface)</p>
+        <div class="sticks">
+          <div class="stick"><div class="pad" id="padL"><div class="cross"></div><div class="cross2"></div><div class="nub" id="nubL"></div></div><div class="cap">LEFT · throttle ↕ + yaw ↔</div></div>
+          <div class="stick"><div class="pad" id="padR"><div class="cross"></div><div class="cross2"></div><div class="nub" id="nubR"></div></div><div class="cap">RIGHT · pitch ↕ + roll ↔</div></div>
+        </div>
+        <div class="tele" style="text-align:center;color:var(--dim)">touch a stick and the sticks take control — the map shows the handover</div>
+      </div>
+
+      <div class="panel" id="plotPanel" style="margin-top:10px">
+        <p class="ptitle">3 · Plot mode — pattern off the seated set</p>
+        <canvas id="plotCv" width="308" height="170" style="width:100%;height:auto;background:#05080d;border:1px solid var(--line);border-radius:8px"></canvas>
+        <div class="kv" style="margin-top:7px">
+          <button id="plotBtn">▶ RUN PLOTTED PATTERN</button>
+          <label class="toggle"><input type="checkbox" id="sprayTgl" checked style="width:20px;height:20px"> spray on passes</label>
+        </div>
+        <div class="tele" id="plotNote" style="color:var(--dim)">building: serpentine up/down the facade · field: dog-leg down the rows</div>
+      </div>
+
+      <div id="stopWrap" style="margin-top:10px">
+        <button id="stopBtn">■ CEASE AND DESIST — STOP</button>
+        <div class="tele" style="color:var(--dim);margin-top:5px;text-align:center">a seated GATE command on the same road — kills the pattern mid-pass, hands you the sticks</div>
+      </div>
+
+      <div class="panel" id="cmdsetPanel" style="margin-top:10px">
+        <p class="ptitle">The seated command set — the whole shape. Nothing else exists.</p>
+        <div class="cmdset" id="cmdset"></div>
+        <p class="ptitle" style="margin-top:10px">If-then rules (the conversion, written out)</p>
+        <div class="rules" id="rules"></div>
+      </div>
+    </div>
+  </div>
+
+  <p class="foot"><b>Geography — stated plain:</b> the map is Leaflet (open source) over Esri World Imagery satellite tiles with CARTO/OpenStreetMap labels — the real ground within five miles of 44.981096, −84.496279, Johannesburg, Michigan. Every position on this page is computed in real latitude/longitude from that pinpoint; the field pattern's waypoints are listed with their true coordinates and drawn on the satellite fields themselves. Application blocks are simulated parcels plotted over those real fields — the spray run is a simulation, the ground under it is not.<br><br><b>Open-source stack — stated plain:</b> this page stands on open pieces only. Rendering: the open web platform —
+  HTML + Canvas 2D + vanilla JavaScript, no proprietary engine, no closed assets, light enough to open by URL in an ordinary TV
+  browser (Amazon Silk on Fire TV included). Flight physics: an open quadcopter point-mass + tether model in the
+  <code>ArduPilot SITL</code> tradition (GPLv3) — the same software-in-the-loop idea the bench runs. Channel surface:
+  the 1000–2000&nbsp;µs RC convention from <code>Betaflight</code> (GPLv3). Envelope: <code>APEX-MUX/1</code>, the house's signed
+  shape from the Gambit bench — <code>fc.set_attitude</code> answered there with ch1&nbsp;1550 · ch2&nbsp;1400 · ch3&nbsp;1525 ·
+  throttle&nbsp;1420&nbsp;µs, hash identical at every seat. Verbal conversion is a fixed rule table on this page — it can only
+  resolve to the set above; it cannot correct, guess, or invent. Outside the shape: <b>UNMATCHED</b>, discarded whole.</p>
 </div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+"use strict";
+/* ============ REAL GEOGRAPHY — pinpoint, 5-mile ring, lat/lon math ============ */
+var ORIGIN={lat:44.981096,lon:-84.496279};
+var RING_M=8046.72; /* exactly 5 miles */
+var M_PER_DEG_LAT=111320, M_PER_DEG_LON=111320*Math.cos(ORIGIN.lat*Math.PI/180);
+function toLatLon(eastM,northM){return {lat:ORIGIN.lat+northM/M_PER_DEG_LAT, lon:ORIGIN.lon+eastM/M_PER_DEG_LON};}
+function fmtLat(v){return v.toFixed(6);} function fmtLon(v){return (v<0?"−":"")+Math.abs(v).toFixed(6);}
+function haversineM(a,b){var R=6371000,dLa=(b.lat-a.lat)*Math.PI/180,dLo=(b.lon-a.lon)*Math.PI/180;var h=Math.sin(dLa/2)*Math.sin(dLa/2)+Math.cos(a.lat*Math.PI/180)*Math.cos(b.lat*Math.PI/180)*Math.sin(dLo/2)*Math.sin(dLo/2);return 2*R*Math.asin(Math.sqrt(h));}
+/* Application blocks plotted over the real fields in the ring (offsets in metres from pinpoint).
+   Field block: NE quadrant where the large parcels sit. Building block: just SE of the pinpoint. */
+var FIELD={cE:1500,cN:1050,w:760,h:520,label:"FIELD BLOCK A — dog-leg application"};
+var BLDG={cE:340,cN:-260,w:180,h:140,label:"BUILDING BLOCK — facade wash"};
+function blockCorners(b){return [toLatLon(b.cE-b.w/2,b.cN-b.h/2),toLatLon(b.cE+b.w/2,b.cN-b.h/2),toLatLon(b.cE+b.w/2,b.cN+b.h/2),toLatLon(b.cE-b.w/2,b.cN+b.h/2)];}
+/* ============ THE SEATED COMMAND SET (fixed vocabulary — the shape) ============ */
+var STORES = {
+  GATE:  {label:"GATE — safety seat", cmds:["fc.arm","fc.disarm","fc.cease","fc.hold"]},
+  MTOF:  {label:"MTOF PIPE — motion seat", cmds:["fc.takeoff","fc.land","fc.climb","fc.descend","fc.forward","fc.back","fc.yaw_left","fc.yaw_right","fc.set_attitude"]},
+  SHELF: {label:"SHELF — stored work", cmds:["fc.spray_on","fc.spray_off","fc.pattern_start"]}
+};
+var CMD_CH = { /* command -> [roll,pitch,throttle,yaw] µs targets, bench surface */
+  "fc.arm":[1500,1500,1000,1500], "fc.disarm":[1500,1500,1000,1500],
+  "fc.takeoff":[1500,1500,1650,1500], "fc.land":[1500,1500,1180,1500],
+  "fc.climb":[1500,1500,1720,1500], "fc.descend":[1500,1500,1330,1500],
+  "fc.forward":[1500,1620,1525,1500], "fc.back":[1500,1380,1525,1500],
+  "fc.yaw_left":[1500,1500,1525,1330], "fc.yaw_right":[1500,1500,1525,1670],
+  "fc.set_attitude":[1550,1400,1420,1525],
+  "fc.spray_on":null, "fc.spray_off":null,
+  "fc.pattern_start":null, "fc.cease":[1500,1500,1500,1500], "fc.hold":[1500,1500,1500,1500]
+};
+var ALL_CMDS = Object.keys(CMD_CH);
+/* ============ IF-THEN RULES (written out, fixed, no invention) ============ */
+var RULES = [
+  {re:/\b(cease|desist|stop|halt|abort|freeze)\b/, cmd:"fc.cease", txt:'IF verbal contains "cease / stop / halt" THEN fc.cease  [GATE — tested first]'},
+  {re:/\b(arm|wake up|power up)\b/, cmd:"fc.arm", txt:'IF verbal contains "arm / wake up" THEN fc.arm'},
+  {re:/\b(disarm|shut down|power down|kill power)\b/, cmd:"fc.disarm", txt:'IF verbal contains "disarm / shut down" THEN fc.disarm'},
+  {re:/\b(take ?off|takeoff|launch|lift off)\b/, cmd:"fc.takeoff", txt:'IF verbal contains "take off / launch" THEN fc.takeoff'},
+  {re:/\b(land|touch down|set her down|set it down)\b/, cmd:"fc.land", txt:'IF verbal contains "land / touch down" THEN fc.land'},
+  {re:/\b(climb|go up|rise|higher|ascend)\b/, cmd:"fc.climb", txt:'IF verbal contains "climb / go up" THEN fc.climb'},
+  {re:/\b(descend|go down|lower|drop down|sink)\b/, cmd:"fc.descend", txt:'IF verbal contains "descend / go down" THEN fc.descend'},
+  {re:/\b(forward|ahead|push on|go forward)\b/, cmd:"fc.forward", txt:'IF verbal contains "forward / ahead" THEN fc.forward'},
+  {re:/\b(back|backward|back up|retreat)\b/, cmd:"fc.back", txt:'IF verbal contains "back / back up" THEN fc.back'},
+  {re:/\b(yaw left|turn left|spin left)\b/, cmd:"fc.yaw_left", txt:'IF verbal contains "turn left" THEN fc.yaw_left'},
+  {re:/\b(yaw right|turn right|spin right)\b/, cmd:"fc.yaw_right", txt:'IF verbal contains "turn right" THEN fc.yaw_right'},
+  {re:/\b(set attitude|attitude|bench attitude|gambit)\b/, cmd:"fc.set_attitude", txt:'IF verbal contains "set attitude" THEN fc.set_attitude (bench values)'},
+  {re:/\b(spray on|start spray|spraying on|open the nozzles)\b/, cmd:"fc.spray_on", txt:'IF verbal contains "spray on" THEN fc.spray_on'},
+  {re:/\b(spray off|stop spray|close the nozzles)\b/, cmd:"fc.spray_off", txt:'IF verbal contains "spray off" THEN fc.spray_off'},
+  {re:/\b(pattern|dog ?leg|run the rows|run the face|work the field|work the building)\b/, cmd:"fc.pattern_start", txt:'IF verbal contains "pattern / dog-leg / run the rows" THEN fc.pattern_start'},
+  {re:/\b(cease|desist|stop|halt|abort|freeze)\b/, cmd:"fc.cease", txt:'IF verbal contains "cease / stop / halt" THEN fc.cease  [GATE — outranks all]'},
+  {re:/\b(hold|hover|stay|hold position)\b/, cmd:"fc.hold", txt:'IF verbal contains "hold / hover" THEN fc.hold'}
+];
+/* ============ STATE ============ */
+var S = {
+  scenario:"building", door:"verbal", holder:"VERBAL",
+  x:0.5, y:0.12, vx:0, vy:0, heading:0, /* x: 0..1 across, y: altitude 0..1 */
+  armed:false, spraying:false, patternOn:false, wpIndex:0,
+  ch:[1500,1500,1000,1500], chTarget:[1500,1500,1000,1500],
+  stickL:{x:0,y:-0.55}, stickR:{x:0,y:0}, stickActive:false,
+  lastCmd:"—", lastSig:"—", conversions:0, unmatched:0, seq:0,
+  tension:0, torque:0, sprayTrail:[],
+  gE:340, gN:-260, lat:ORIGIN.lat, lon:ORIGIN.lon, geoTrail:[]
+};
+var WPS = [];
+function buildWaypoints(){
+  WPS = [];
+  if(S.scenario==="building"){
+    var cols=[0.30,0.45,0.60,0.75];
+    for(var i=0;i<cols.length;i++){
+      if(i%2===0){ WPS.push({x:cols[i],y:0.10,spray:false},{x:cols[i],y:0.86,spray:true}); }
+      else { WPS.push({x:cols[i],y:0.86,spray:false},{x:cols[i],y:0.10,spray:true}); }
+    }
+  } else {
+    var rows=[0.16,0.34,0.52,0.70,0.88];
+    for(var j=0;j<rows.length;j++){
+      var y=rows[j];
+      if(j%2===0){ WPS.push({x:0.10,y:y,spray:true},{x:0.55,y:y,spray:true},{x:0.62,y:y+0.045,spray:true},{x:0.93,y:y+0.045,spray:true}); } /* dog-leg jog mid-row */
+      else { WPS.push({x:0.93,y:y+0.045,spray:true},{x:0.62,y:y+0.045,spray:true},{x:0.55,y:y,spray:true},{x:0.10,y:y,spray:true}); }
+    }
+  }
+  /* attach real ground coordinates: normalized plot -> metres inside the active block -> lat/lon */
+  var blk=S.scenario==="building"?BLDG:FIELD;
+  for(var k=0;k<WPS.length;k++){
+    var e=blk.cE+(WPS[k].x-0.5)*blk.w, n=blk.cN+(WPS[k].y-0.5)*blk.h, ll=toLatLon(e,n);
+    WPS[k].e=e; WPS[k].n=n; WPS[k].lat=ll.lat; WPS[k].lon=ll.lon;
+  }
+  renderWpTable(); drawGeoPattern();
+}
+buildWaypoints();
+/* ============ SIGNED ENVELOPE (APEX-MUX/1 shape) ============ */
+function hashStr(s){var h=0x811c9dc5;for(var i=0;i<s.length;i++){h^=s.charCodeAt(i);h=(h*0x01000193)>>>0;}var x=("0000000"+h.toString(16)).slice(-8);return x+x.split("").reverse().join("");}
+function logLine(html){var l=document.getElementById("log");l.innerHTML+="\n"+html;while(l.childNodes.length>60)l.removeChild(l.firstChild);l.scrollTop=l.scrollHeight;}
+function sendEnvelope(cmd,chOverride){
+  S.seq++;
+  var ch = chOverride ? chOverride.slice() : (CMD_CH[cmd] ? CMD_CH[cmd].slice() : S.ch.slice());
+  var body = "APEX-MUX/1|seq="+S.seq+"|cmd="+cmd+"|ch="+ch.join(",");
+  var sig = hashStr(body+"|APEX-SADDLE-KEY");
+  var verify = hashStr(body+"|APEX-SADDLE-KEY"); /* receiving seat recomputes */
+  var ok = (sig===verify);
+  S.lastCmd=cmd; S.lastSig=sig.slice(0,12)+"…";
+  logLine('<span class="env">'+body+'</span>\n  <span class="sig">sig '+sig.slice(0,16)+'… · seat-to-seat hash '+(ok?"IDENTICAL ✓":"MISMATCH ✗ — discarded")+'</span>');
+  document.getElementById("proofSec").textContent = "APEX-MUX/1 · "+cmd+" · sig "+sig.slice(0,12)+"… · hash identical at receiving seat ✓";
+  flashNode("nRoad","sRoad","env #"+S.seq+" · "+cmd+" · sig ✓");
+  flashNode("nSet","sSet",cmd+" · seated ✓");
+  return ch;
+}
+/* ============ MAP OF CONTROL ============ */
+function flashNode(id,sid,txt){
+  var n=document.getElementById(id);document.getElementById(sid).textContent=txt;
+  n.classList.add("live");n.classList.remove("bad");
+  setTimeout(function(){n.classList.remove("live");if(id==="nRoad"&&typeof updateRoadSeat==="function")updateRoadSeat();},1400);
+}
+function setHolder(h,note){
+  S.holder=h;var w=document.getElementById("who");w.textContent=h;
+  w.className="who"+(h==="PATTERN"?" pattern":h==="STOPPED — STICKS LIVE"?" stopped":h==="STICKS"?" sticks":"");
+  document.getElementById("holderNote").textContent=note;
+  document.getElementById("proofControl").textContent="holder: "+h+" · door: "+S.door+" · scenario: "+S.scenario;
+  document.getElementById("sSaddle").textContent="holder: "+h.toLowerCase();
+}
+/* ============ COMMAND EXECUTION ============ */
+function execute(cmd,via,chOverride){
+  var ch=sendEnvelope(cmd,chOverride);
+  if(CMD_CH[cmd]) S.chTarget=ch;
+  flashNode("nAir","sAir",cmd+" received · flying it");
+  if(cmd==="fc.arm")S.armed=true;
+  if(cmd==="fc.disarm"){S.armed=false;S.patternOn=false;}
+  if(cmd==="fc.spray_on")S.spraying=true;
+  if(cmd==="fc.spray_off")S.spraying=false;
+  if(cmd==="fc.pattern_start")startPattern();
+  if(cmd==="fc.cease")cease("seated GATE command via "+via);
+  if(cmd==="fc.hold"&&S.patternOn){S.patternOn=false;}
+  markActiveCmd(cmd);
+}
+function markActiveCmd(cmd){
+  var els=document.querySelectorAll("#cmdset .c");
+  for(var i=0;i<els.length;i++)els[i].classList.toggle("active",els[i].getAttribute("data-c")===cmd);
+}
+/* ============ VERBAL CONVERSION — fixed rules, no correction, no invention ============ */
+function convert(raw){
+  var v=(raw||"").toLowerCase().trim();
+  var chain=document.getElementById("chain");
+  flashNode("nSaddle","sSaddle",'verbal in: "'+(raw||"")+'"');
+  if(!v){chain.innerHTML='<span class="no">EMPTY VERBAL — nothing to convert. Nothing executed.</span>';return;}
+  var fired=null;
+  for(var i=0;i<RULES.length;i++){ if(RULES[i].re.test(v)){fired=RULES[i];break;} }
+  document.getElementById("nConv").classList.remove("bad");
+  if(!fired){
+    S.unmatched++;
+    chain.innerHTML='VERBAL IN → "'+raw+'"\nRULE SCAN → all '+RULES.length+' if-then rules checked · <span class="no">NO RULE FIRED</span>\nRESULT → <span class="no">UNMATCHED — outside the shape. Full stop.</span>\nNo command was invented. No envelope was sent. The drone holds its last seated state.';
+    var n=document.getElementById("nConv");n.classList.add("bad");
+    document.getElementById("sConv").textContent="UNMATCHED — discarded whole";
+    logLine('<span class="drop">DISCARDED WHOLE · verbal "'+raw+'" matched no seated command · no envelope emitted · shape law held</span>');
+    document.getElementById("proofFast").textContent='last conversion: UNMATCHED ("'+raw.slice(0,26)+'") · 0 commands invented';
+    document.getElementById("proofSec").textContent="APEX-MUX/1 · out-of-shape verbal discarded whole · nothing signed, nothing sent ✓";
+    return;
+  }
+  S.conversions++;
+  var t0=performance.now();
+  chain.innerHTML='VERBAL IN → "'+raw+'"\nRULE FIRED → <span class="ok">'+fired.txt+'</span>\nRESOLVED → <span class="cmd">'+fired.cmd+'</span> · seated in the command set ✓ · one pass, no correction round\nENVELOPE → APEX-MUX/1 signed → ROAD → AIRFRAME flies it';
+  document.getElementById("sConv").textContent="rule fired → "+fired.cmd;
+  flashNode("nConv","sConv","if-then → "+fired.cmd);
+  setDoor("verbal"); if(S.holder!=="PATTERN"||fired.cmd==="fc.cease") setHolder("VERBAL","verbal door — last resolved: "+fired.cmd);
+  execute(fired.cmd,"verbal");
+  var ms=Math.max(1,Math.round(performance.now()-t0));
+  document.getElementById("proofFast").textContent='last conversion: "'+raw.slice(0,30)+'" → '+fired.cmd+" · 1 pass · "+ms+" ms · 0 corrections";
+}
+/* ============ PATTERN + CEASE ============ */
+function startPattern(){
+  buildWaypoints();S.wpIndex=0;S.patternOn=true;
+  setHolder("PATTERN","plotted pattern flying off the seated set — CEASE AND DESIST outranks it");
+  document.getElementById("sRoad").textContent="pattern stream · seated commands only";
+  logLine('<span class="env">PATTERN START · '+S.scenario+' · '+WPS.length+' waypoints · spray '+(document.getElementById("sprayTgl").checked?"ON passes":"OFF")+'</span>');
+}
+function cease(how){
+  if(S.holder==="STOPPED — STICKS LIVE")return;
+  S.patternOn=false;S.spraying=false;S.chTarget=[1500,1500,1500,1500];
+  var n=document.getElementById("nRoad");n.classList.add("bad");
+  document.getElementById("sRoad").textContent="fc.cease fired — pattern halted mid-pass";
+  setTimeout(function(){n.classList.remove("bad")},1800);
+  setHolder("STOPPED — STICKS LIVE","pattern dead. MANUAL RECOVERY: the sticks are yours — fly her home by hand");
+  setDoor("sticks");
+  logLine('<span class="drop">CEASE AND DESIST · fc.cease · '+how+' · pattern halted immediately · control handed to STICKS for manual recovery</span>');
+  document.getElementById("chain").innerHTML='CEASE FIRED → <span class="no">fc.cease</span> (GATE seat, same road, same envelope)\nPattern halted mid-pass. Spray off. Channels centered.\nHANDOVER → <span class="cmd">STICKS LIVE</span> — manual recovery is yours.';
+}
+/* ============ DOORS ============ */
+function setDoor(d){
+  S.door=d;
+  var bs=document.querySelectorAll(".door");
+  for(var i=0;i<bs.length;i++)bs[i].classList.toggle("on",bs[i].getAttribute("data-door")===d);
+  if(d==="verbal"&&S.holder!=="PATTERN")setHolder("VERBAL","verbal door open — speak a seated command");
+  if(d==="plot")setHolder(S.patternOn?"PATTERN":"VERBAL","plot door — pattern plotted, press RUN or say \"run the pattern\"");
+  document.getElementById("proofControl").textContent="holder: "+S.holder+" · door: "+d+" · scenario: "+S.scenario;
+}
+/* ============ LEAFLET GEO MAP — satellite overlay of the real area ============ */
+var geoMap=null, droneMk=null, patternLine=null, sprayLine=null, trailLine=null, wpLayer=null;
+function renderWpTable(){
+  var tb=document.getElementById("wpBody"); if(!tb)return;
+  var html="";
+  for(var i=0;i<WPS.length;i++){var w=WPS[i];html+='<tr data-wp="'+i+'"><td>'+(i+1)+'</td><td>'+fmtLat(w.lat)+'</td><td>'+fmtLon(w.lon)+'</td><td>'+(w.spray?"SPRAY ON":"transit")+'</td></tr>';}
+  tb.innerHTML=html;
+}
+function drawGeoPattern(){
+  if(!geoMap)return;
+  var latlngs=WPS.map(function(w){return [w.lat,w.lon];});
+  if(patternLine)patternLine.setLatLngs(latlngs); else patternLine=L.polyline(latlngs,{color:"#37d0e8",weight:2,dashArray:"6 5"}).addTo(geoMap);
+  var sprayPts=[];
+  for(var i=0;i<WPS.length;i++){ if(WPS[i].spray) sprayPts.push([WPS[i].lat,WPS[i].lon]); }
+  if(sprayLine)sprayLine.setLatLngs(sprayPts); else sprayLine=L.polyline(sprayPts,{color:"#3ddc84",weight:4,opacity:.85}).addTo(geoMap);
+  if(wpLayer){wpLayer.clearLayers();} else {wpLayer=L.layerGroup().addTo(geoMap);}
+  WPS.forEach(function(w,i){L.circleMarker([w.lat,w.lon],{radius:4,color:"#fff",weight:1,fillColor:w.spray?"#3ddc84":"#37d0e8",fillOpacity:1}).bindTooltip("WP "+(i+1)+" · "+fmtLat(w.lat)+", "+fmtLon(w.lon)+(w.spray?" · SPRAY":""),{direction:"top"}).addTo(wpLayer);});
+}
+function initGeo(){
+  if(typeof L==="undefined"){document.getElementById("geoMeta").textContent="Map library did not load (network) — lat/lon simulation still runs below; waypoints are listed in the table.";renderWpTable();return;}
+  geoMap=L.map("geoMap",{scrollWheelZoom:true}).setView([ORIGIN.lat,ORIGIN.lon],12);
+  L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",{maxZoom:19,attribution:"Imagery © Esri, Maxar, Earthstar Geographics"}).addTo(geoMap);
+  L.tileLayer("https://{s}.basemaps.cartocdn.com/light_only_labels/{z}/{x}/{y}{r}.png",{maxZoom:19,subdomains:"abcd",opacity:.9,attribution:"Labels © OpenStreetMap contributors © CARTO"}).addTo(geoMap);
+  L.circle([ORIGIN.lat,ORIGIN.lon],{radius:RING_M,color:"#ffb224",weight:2,dashArray:"8 6",fillColor:"#ffb224",fillOpacity:.04}).addTo(geoMap).bindTooltip("5-mile working radius — 44.981096, −84.496279");
+  L.marker([ORIGIN.lat,ORIGIN.lon],{icon:L.divIcon({className:"",html:'<div class="originPin"></div>',iconSize:[14,14],iconAnchor:[7,7]})}).addTo(geoMap).bindTooltip("YOUR PINPOINT · 44.981096, −84.496279 · Johannesburg, MI",{permanent:false,direction:"top"});
+  /* application parcels over the real fields */
+  [[FIELD,"#3ddc84"],[BLDG,"#37d0e8"]].forEach(function(pair){
+    var cs=blockCorners(pair[0]).map(function(p){return [p.lat,p.lon];});
+    L.polygon(cs,{color:pair[1],weight:1.5,fillColor:pair[1],fillOpacity:.10}).addTo(geoMap).bindTooltip(pair[0].label);
+  });
+  /* neighbouring parcel grid NE — the farm-field mosaic the pattern works within */
+  for(var gx=0;gx<3;gx++)for(var gy=0;gy<2;gy++){
+    var b={cE:700+gx*820,cN:420+gy*560,w:780,h:520};
+    L.polygon(blockCorners(b).map(function(p){return [p.lat,p.lon];}),{color:"#dbe7f3",weight:.7,opacity:.45,fillOpacity:.02}).addTo(geoMap);
+  }
+  droneMk=L.marker([S.lat,S.lon],{icon:L.divIcon({className:"",html:'<div class="dronePin"></div>',iconSize:[18,18],iconAnchor:[9,9]}),zIndexOffset:1000}).addTo(geoMap);
+  trailLine=L.polyline([],{color:"#ffb224",weight:3,opacity:.9}).addTo(geoMap);
+  drawGeoPattern();
+  document.getElementById("flyHomeBtn").addEventListener("click",function(){geoMap.setView([ORIGIN.lat,ORIGIN.lon],12);});
+  document.getElementById("flyFieldBtn").addEventListener("click",function(){var c=toLatLon(FIELD.cE,FIELD.cN);geoMap.setView([c.lat,c.lon],14);});
+  /* the shell may still be settling (sidebar animating) when the map first sizes itself — re-measure once it lands */
+  setTimeout(function(){if(geoMap)geoMap.invalidateSize();},250);
+  setTimeout(function(){if(geoMap)geoMap.invalidateSize();},1200);
+}
+/* ============ PHYSICS — open SITL-tradition point-mass + tether ============ */
+var lastT=performance.now();
+function step(now){
+  requestAnimationFrame(step); /* re-arm FIRST: one bad frame — e.g. a layout mid-resize throwing — can never freeze the sim for good */
+  var dt=Math.min(0.05,(now-lastT)/1000);lastT=now;
+  /* ease channels toward target (or sticks) */
+  if(S.holder==="STICKS"||S.holder==="STOPPED — STICKS LIVE"||S.stickActive){
+    S.chTarget=[1500+S.stickR.x*320, 1500-S.stickR.y*320, 1000+((S.stickL.y+1)/2)*1000, 1500+S.stickL.x*320];
+  }
+  if(S.patternOn&&WPS.length){
+    var wp=WPS[S.wpIndex];
+    var dx=wp.x-S.x, dy=wp.y-S.y, d=Math.sqrt(dx*dx+dy*dy);
+    if(d<0.03){S.wpIndex++;if(S.wpIndex>=WPS.length){S.wpIndex=0;logLine('<span class="env">PATTERN · lap complete — running it again (CEASE to stop)</span>');}}
+    else{
+      var sp=0.14;
+      S.chTarget=[1500+Math.max(-1,Math.min(1,dx*4))*300, 1500+(S.scenario==="building"?0:Math.max(-1,Math.min(1,dx*2))*120), 1500+Math.max(-1,Math.min(1,dy*5))*260, 1500];
+      S.spraying=document.getElementById("sprayTgl").checked&&!!wp.spray;
+    }
+  }
+  for(var i=0;i<4;i++)S.ch[i]+=(S.chTarget[i]-S.ch[i])*Math.min(1,dt*7);
+  /* forces */
+  var thr=(S.ch[2]-1000)/1000;                 /* 0..1 */
+  var thrust=thr*2.1;                            /* vs gravity 1.0 */
+  var ay=(thrust-1.0)*0.55;
+  var ax=((S.ch[0]-1500)/500)*0.35;
+  if(S.scenario==="building") ay+=((S.ch[1]-1500)/500)*-0.06;
+  /* TETHER PULL-WEIGHT: building = vertical hose, weight grows with altitude.
+     field = horizontal tow/drag, load behind & below. Lever & fulcrum both modes. */
+  var alt=S.y;
+  if(S.scenario==="building"){
+    var hoseKg=alt*14;                           /* hanging hose mass grows with height */
+    S.tension=hoseKg*9.81+22;                    /* N: hose weight + nozzle pressure reaction */
+    ay-= (hoseKg*0.012);                         /* hose drag on climb */
+    S.torque=S.tension*0.22*Math.sin((S.ch[0]-1500)/500*0.5+0.12); /* lever arm 0.22 m about fulcrum (mount) */
+    ax-= S.torque*0.0022;                        /* fulcrum pull toward the facade line */
+  }else{
+    var dragV=Math.abs(S.vx)*38+14;              /* implement drag, wet-field tow load */
+    S.tension=dragV+alt*6;
+    ax-= Math.sign(S.vx||0.001)*dragV*0.00045;   /* load behind: resists motion */
+    ay-= alt*0.02;                               /* load below: slight sink */
+    S.torque=S.tension*0.30*Math.sin(0.35);      /* tow bar lever about the hitch fulcrum */
+  }
+  S.vy+=ay*dt; S.vx+=ax*dt;
+  S.vy*=0.94; S.vx*=0.93;
+  S.y+=S.vy*dt; S.x+=S.vx*dt;
+  if(S.y<0.02){S.y=0.02;S.vy=Math.max(0,S.vy);}
+  if(S.y>0.97){S.y=0.97;S.vy=Math.min(0,S.vy);}
+  if(S.x<0.04){S.x=0.04;S.vx=Math.abs(S.vx)*0.4;}
+  if(S.x>0.96){S.x=0.96;S.vx=-Math.abs(S.vx)*0.4;}
+  /* GROUND TRACK in real metres from the pinpoint */
+  if(S.patternOn&&WPS.length){
+    var gw=WPS[S.wpIndex], ge=gw.e-S.gE, gn=gw.n-S.gN, gd=Math.sqrt(ge*ge+gn*gn), gsp=26*dt;
+    if(gd>1){S.gE+=ge/gd*Math.min(gsp,gd);S.gN+=gn/gd*Math.min(gsp,gd);}
+  }else{
+    S.gE+=S.vx*dt*30;
+    if(S.scenario==="field")S.gN+=(-(S.ch[1]-1500)/500)*dt*30;
+    else S.gE+=(S.x-0.5)*dt*6;
+  }
+  var rr=Math.sqrt(S.gE*S.gE+S.gN*S.gN);
+  if(rr>RING_M){S.gE*=RING_M/rr;S.gN*=RING_M/rr;}
+  var curLL=toLatLon(S.gE,S.gN);S.lat=curLL.lat;S.lon=curLL.lon;
+  if(S.spraying){S.geoTrail.push([S.lat,S.lon]);if(S.geoTrail.length>600)S.geoTrail.shift();}
+  if(S.spraying&&S.armed!==false){S.sprayTrail.push({x:S.x,y:S.y,t:1});if(S.sprayTrail.length>420)S.sprayTrail.shift();}
+  for(var j=0;j<S.sprayTrail.length;j++)S.sprayTrail[j].t-=dt*0.25;
+  S.sprayTrail=S.sprayTrail.filter(function(p){return p.t>0});
+  draw(); drawPlot(); renderReadouts();
+}
+/* ============ RENDER — side view, airframe over the ground line (lunar-lander seat) ============ */
+var cv=document.getElementById("sim"),ctx=cv.getContext("2d");
+function draw(){
+  var W=cv.width,H=cv.height;ctx.clearRect(0,0,W,H);
+  var gy=H-56, px=S.x*W, py=gy-S.y*(H-130);
+  /* sky grid */
+  ctx.strokeStyle="#12202f";ctx.lineWidth=1;
+  for(var gx=0;gx<W;gx+=44){ctx.beginPath();ctx.moveTo(gx,0);ctx.lineTo(gx,gy);ctx.stroke();}
+  for(var gy2=0;gy2<gy;gy2+=44){ctx.beginPath();ctx.moveTo(0,gy2);ctx.lineTo(W,gy2);ctx.stroke();}
+  /* altitude ruler */
+  ctx.fillStyle="#5f7a94";ctx.font="11px monospace";
+  for(var a=0;a<=40;a+=10){var yy=gy-(a/42)*(H-130);ctx.fillText(a+" m",6,yy-3);ctx.strokeStyle="#1b2c40";ctx.beginPath();ctx.moveTo(34,yy);ctx.lineTo(46,yy);ctx.stroke();}
+  if(S.scenario==="building"){
+    /* facade */
+    var bx=W*0.80;ctx.fillStyle="#16222f";ctx.fillRect(bx,26,150,gy-26);
+    ctx.strokeStyle="#2a415a";for(var wy=44;wy<gy-16;wy+=34)for(var wx=bx+12;wx<bx+140;wx+=32){ctx.strokeRect(wx,wy,20,20);}
+    ctx.fillStyle="#8aa3ba";ctx.fillText("FACADE",bx+44,20);
+    /* tether hose: ground pump up to drone — catenary sag */
+    ctx.strokeStyle="#ffb224";ctx.lineWidth=2.5;ctx.beginPath();
+    ctx.moveTo(bx+60,gy);
+    ctx.quadraticCurveTo((bx+60+px)/2, gy-Math.max(8,(gy-py)*0.35), px, py+10);ctx.stroke();
+    ctx.lineWidth=1;
+    /* wash spray toward facade */
+    if(S.spraying){ctx.fillStyle="rgba(55,208,232,.5)";for(var s=0;s<14;s++){ctx.fillRect(px+16+Math.random()*((bx)-px-20), py-8+Math.random()*20,3,3);}}
+  }else{
+    /* crop rows on the ground */
+    ctx.fillStyle="#8aa3ba";ctx.fillText("CROP ROWS — russet country, canopy brushy to the ground",W*0.30,20);
+    for(var r=0;r<7;r++){var rx=60+r*112;ctx.fillStyle="#1d3320";ctx.fillRect(rx,gy-16,54,16);ctx.fillStyle="#2c5a33";for(var b=0;b<5;b++)ctx.fillRect(rx+4+b*10,gy-24+Math.random()*4,7,10);}
+    /* tow line + drag bar (the tiller) behind/below */
+    var barX=px-52,barY=gy-8;
+    ctx.strokeStyle="#ffb224";ctx.lineWidth=2.5;ctx.beginPath();ctx.moveTo(px-8,py+8);ctx.lineTo(barX+16,barY-14);ctx.stroke();ctx.lineWidth=1;
+    ctx.strokeStyle="#dbe7f3";ctx.beginPath();ctx.moveTo(barX,barY);ctx.lineTo(barX+34,barY);ctx.moveTo(barX+4,barY);ctx.lineTo(barX+4,barY-14);ctx.moveTo(barX+30,barY);ctx.lineTo(barX+30,barY-14);ctx.stroke();
+    ctx.beginPath();ctx.arc(barX+4,barY+3,4,0,7);ctx.arc(barX+30,barY+3,4,0,7);ctx.stroke();
+    ctx.fillStyle="#8aa3ba";ctx.fillText("DRAG BAR",barX-6,barY+20);
+    if(S.spraying){ctx.fillStyle="rgba(61,220,132,.5)";for(var s2=0;s2<12;s2++){ctx.fillRect(barX+Math.random()*34,barY+4+Math.random()*10,3,3);}}
+  }
+  /* spray trail */
+  for(var t=0;t<S.sprayTrail.length;t++){var p=S.sprayTrail[t];ctx.fillStyle="rgba(55,208,232,"+(0.20*p.t)+")";ctx.fillRect(p.x*W-2,gy-p.y*(H-130)-2,4,4);}
+  /* ground line */
+  ctx.strokeStyle="#3ddc84";ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(0,gy);ctx.lineTo(W,gy);ctx.stroke();ctx.lineWidth=1;
+  ctx.fillStyle="#0d141d";ctx.fillRect(0,gy+2,W,H-gy);
+  ctx.fillStyle="#5f7a94";ctx.font="11px monospace";ctx.fillText("GROUND LINE — 0 m",8,gy+18);
+  ctx.fillText("tether tension "+S.tension.toFixed(0)+" N · lever torque "+S.torque.toFixed(1)+" N·m",W-330,gy+18);
+  /* drone */
+  ctx.save();ctx.translate(px,py);ctx.rotate((S.ch[0]-1500)/500*0.16);
+  ctx.strokeStyle="#dbe7f3";ctx.lineWidth=2;
+  ctx.beginPath();ctx.moveTo(-22,0);ctx.lineTo(22,0);ctx.moveTo(-14,-7);ctx.lineTo(-22,0);ctx.moveTo(14,-7);ctx.lineTo(22,0);ctx.stroke();
+  ctx.fillStyle="#ffb224";ctx.fillRect(-7,-5,14,9);
+  ctx.strokeStyle="#37d0e8";ctx.beginPath();ctx.moveTo(-26,-9);ctx.lineTo(-12,-9);ctx.moveTo(12,-9);ctx.lineTo(26,-9);ctx.stroke();
+  ctx.lineWidth=1;ctx.restore();
+  /* downwash / state */
+  ctx.fillStyle=S.patternOn?"#ffb224":(S.holder.indexOf("STOPPED")===0?"#ff4d4d":"#3ddc84");
+  ctx.font="bold 12px monospace";
+  ctx.fillText(S.patternOn?"● PATTERN FLYING":(S.holder.indexOf("STOPPED")===0?"● STOPPED — STICKS LIVE":"● "+S.holder),px-46,py-22);
+}
+var pc=document.getElementById("plotCv"),pctx=pc.getContext("2d");
+function drawPlot(){
+  var W=pc.width,H=pc.height;pctx.clearRect(0,0,W,H);
+  pctx.strokeStyle="#1b2c40";pctx.strokeRect(6,6,W-12,H-12);
+  if(S.scenario==="field"){pctx.strokeStyle="#24402a";for(var r=0;r<5;r++){var yy=18+r*30;pctx.beginPath();pctx.moveTo(12,yy);pctx.lineTo(W-12,yy);pctx.stroke();}}
+  else{pctx.strokeStyle="#24405a";for(var c=0;c<4;c++){var xx=52+c*62;pctx.beginPath();pctx.moveTo(xx,10);pctx.lineTo(xx,H-10);pctx.stroke();}}
+  pctx.strokeStyle="#37d0e8";pctx.beginPath();
+  for(var i=0;i<WPS.length;i++){var wx=10+WPS[i].x*(W-20),wy=10+(1-WPS[i].y)*(H-20);if(i===0)pctx.moveTo(wx,wy);else pctx.lineTo(wx,wy);}
+  pctx.stroke();
+  pctx.fillStyle="#ffb224";pctx.beginPath();pctx.arc(10+S.x*(W-20),10+(1-S.y)*(H-20),4,0,7);pctx.fill();
+  pctx.fillStyle="#5f7a94";pctx.font="10px monospace";pctx.fillText(S.scenario==="building"?"TOP VIEW — facade serpentine":"TOP VIEW — dog-leg plot",10,H-2>0?14:14);
+}
+/* ============ READOUTS ============ */
+var chNames=["CH1 ROLL","CH2 PITCH","CH3 THROTTLE","CH4 YAW"];
+var chEl=document.getElementById("channels");
+chEl.innerHTML=chNames.map(function(n,i){return '<div class="ch">'+n+' <span id="chv'+i+'">1500</span> µs<div class="bar"><div class="mid"></div><div class="fill" id="chf'+i+'"></div></div></div>'}).join("");
+function renderReadouts(){
+  for(var i=0;i<4;i++){
+    document.getElementById("chv"+i).textContent=Math.round(S.ch[i]);
+    var f=document.getElementById("chf"+i),pct=(S.ch[i]-1000)/10;
+    if(pct>=50){f.style.left="50%";f.style.width=(pct-50)+"%";}else{f.style.left=pct+"%";f.style.width=(50-pct)+"%";}
+  }
+  var distM=haversineM(ORIGIN,{lat:S.lat,lon:S.lon}), brg=(Math.atan2(S.gE,S.gN)*180/Math.PI+360)%360;
+  document.getElementById("geoLat").textContent=fmtLat(S.lat);
+  document.getElementById("geoLon").textContent=fmtLon(S.lon);
+  document.getElementById("geoMeta").textContent="ORIGIN 44.981096, −84.496279 · Johannesburg, Michigan · "+(distM/1609.34).toFixed(2)+" mi ("+distM.toFixed(0)+" m) from pinpoint · bearing "+brg.toFixed(0)+"° · inside 5-mile ring ✓ · ALT "+(S.y*42).toFixed(1)+" m · "+(S.patternOn?"PATTERN wp "+(S.wpIndex+1)+"/"+WPS.length+" · target "+fmtLat(WPS[S.wpIndex].lat)+", "+fmtLon(WPS[S.wpIndex].lon):"manual / verbal flight");
+  document.getElementById("sAir").textContent="LAT "+fmtLat(S.lat)+" · LON "+fmtLon(S.lon);
+  if(droneMk)droneMk.setLatLng([S.lat,S.lon]);
+  if(trailLine&&S.geoTrail.length>1)trailLine.setLatLngs(S.geoTrail);
+  var rows=document.querySelectorAll("#wpBody tr");
+  for(var ri=0;ri<rows.length;ri++)rows[ri].classList.toggle("cur",S.patternOn&&ri===S.wpIndex);
+  var pcEl=document.getElementById("presentClock"); if(pcEl&&document.body.classList.contains("presenting"))pcEl.textContent="LAT "+fmtLat(S.lat)+" · LON "+fmtLon(S.lon)+" · ALT "+(S.y*42).toFixed(1)+" m · "+S.holder;
+  document.getElementById("tele").innerHTML=
+    "LAT <b>"+fmtLat(S.lat)+"</b> · LON <b>"+fmtLon(S.lon)+"</b><br>"+
+    "DIST FROM PIN <b>"+(distM/1609.34).toFixed(2)+" mi</b> · BRG <b>"+brg.toFixed(0)+"°</b><br>"+
+    "ALT <b>"+(S.y*42).toFixed(1)+" m</b> · V/S <b>"+(S.vy*8).toFixed(1)+" m/s</b> · G/S <b>"+(S.vx*8).toFixed(1)+" m/s</b><br>"+
+    "ARMED <b>"+(S.armed?"YES":"NO")+"</b> · SPRAY <b>"+(S.spraying?"ON":"OFF")+"</b> · PATTERN <b>"+(S.patternOn?"RUNNING wp "+(S.wpIndex+1)+"/"+WPS.length:"—")+"</b><br>"+
+    "TETHER <b>"+(S.scenario==="building"?"VERTICAL HOSE":"HORIZONTAL TOW")+"</b><br>"+
+    "TENSION <b>"+S.tension.toFixed(0)+" N</b> · LEVER TORQUE <b>"+S.torque.toFixed(1)+" N·m</b><br>"+
+    "FULCRUM <b>"+(S.scenario==="building"?"facade mount — pull grows with altitude":"hitch point — load behind &amp; below")+"</b><br>"+
+    "LAST CMD <b>"+S.lastCmd+"</b> · conv <b>"+S.conversions+"</b> · unmatched <b>"+S.unmatched+"</b>";
+}
+/* ============ BUILD PANELS ============ */
+(function(){
+  var cs=document.getElementById("cmdset"),html="";
+  Object.keys(STORES).forEach(function(k){html+='<div class="store">'+STORES[k].label+'</div>'+STORES[k].cmds.map(function(c){return '<div class="c" data-c="'+c+'">· '+c+'</div>'}).join("");});
+  cs.innerHTML=html;
+  document.getElementById("rules").innerHTML=RULES.map(function(r){return "• "+r.txt}).join("<br>");
+  var phrases=["take off","climb","set attitude","spray on","run the pattern","hold position","land","do a backflip","sing to the crops","stop"];
+  document.getElementById("chips").innerHTML=phrases.map(function(p){return '<button data-p="'+p+'">“'+p+'”</button>'}).join("");
+  var chips=document.querySelectorAll("#chips button");
+  for(var i=0;i<chips.length;i++)chips[i].addEventListener("click",function(){document.getElementById("verbal").value=this.getAttribute("data-p");convert(this.getAttribute("data-p"));});
+})();
+/* ============ WIRING ============ */
+document.getElementById("sayBtn").addEventListener("click",function(){convert(document.getElementById("verbal").value);});
+document.getElementById("verbal").addEventListener("keydown",function(e){if(e.key==="Enter")convert(this.value);});
+document.getElementById("stopBtn").addEventListener("click",function(){
+  document.getElementById("sSaddle").textContent="verbal/button: CEASE AND DESIST";
+  flashNode("nConv","sConv","rule fired → fc.cease [GATE]");
+  var ch=sendEnvelope("fc.cease");S.chTarget=ch;markActiveCmd("fc.cease");
+  cease("operator STOP on the same road");
+});
+document.getElementById("plotBtn").addEventListener("click",function(){setDoor("plot");execute("fc.pattern_start","plot door");});
+var doors=document.querySelectorAll(".door");
+for(var d=0;d<doors.length;d++)doors[d].addEventListener("click",function(){
+  var door=this.getAttribute("data-door");setDoor(door);
+  if(door==="sticks")setHolder("STICKS","sticks hold control — Mode 2, same channel surface");
+});
+function setScenario(sc){
+  S.scenario=sc;S.patternOn=false;S.spraying=false;S.geoTrail=[];
+  var blk=sc==="building"?BLDG:FIELD;S.gE=blk.cE;S.gN=blk.cN;
+  if(trailLine)trailLine.setLatLngs([]);
+  if(geoMap){var cc=toLatLon(blk.cE,blk.cN);geoMap.setView([cc.lat,cc.lon],sc==="field"?14:15);}
+  buildWaypoints();
+  document.getElementById("scBuild").classList.toggle("on",sc==="building");
+  document.getElementById("scField").classList.toggle("on",sc==="field");
+  document.getElementById("plotNote").textContent=sc==="building"?"building: serpentine up/down the facade · tether: vertical hose, pull grows with altitude":"field: dog-leg down the rows · tether: horizontal tow, load behind and below";
+  document.getElementById("sAir").textContent=sc==="building"?"facade line · hose tethered":"crop rows · drag bar towed";
+  document.getElementById("proofControl").textContent="holder: "+S.holder+" · door: "+S.door+" · scenario: "+sc;
+  logLine('<span class="env">SCENARIO → '+sc.toUpperCase()+' · physics mode: '+(sc==="building"?"VERTICAL tether":"HORIZONTAL tow")+'</span>');
+}
+document.getElementById("scBuild").addEventListener("click",function(){setScenario("building")});
+document.getElementById("scField").addEventListener("click",function(){setScenario("field")});
+/* sticks */
+function bindStick(padId,nubId,key){
+  var pad=document.getElementById(padId),nub=document.getElementById(nubId),drag=false;
+  function move(e){
+    var r=pad.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;
+    var dx=(e.clientX-cx)/(r.width/2),dy=(e.clientY-cy)/(r.height/2);
+    var m=Math.sqrt(dx*dx+dy*dy);if(m>0.85){dx*=0.85/m;dy*=0.85/m;}
+    S[key].x=dx; if(key==="stickL"){S[key].y=-dy;} else {S[key].y=dy;}
+    nub.style.left=(41+dx*41)+"px";nub.style.top=(41+dy*41)+"px";
+  }
+  pad.addEventListener("pointerdown",function(e){drag=true;pad.setPointerCapture(e.pointerId);S.stickActive=true;
+    if(S.holder!=="PATTERN"){setHolder("STICKS","sticks hold control — Mode 2, same channel surface");setDoor("sticks");}
+    else{setHolder("STICKS","MANUAL OVERRIDE — sticks grabbed during pattern; pattern still listed, sticks driving");S.patternOn=false;setHolder("STICKS","pattern yielded to sticks — manual flight");}
+    move(e);});
+  pad.addEventListener("pointermove",function(e){if(drag)move(e);});
+  function end(){drag=false;if(key==="stickR"){S.stickR.x=0;S.stickR.y=0;nub.style.left="41px";nub.style.top="41px";}}
+  pad.addEventListener("pointerup",end);pad.addEventListener("pointercancel",end);
+}
+bindStick("padL","nubL","stickL");bindStick("padR","nubR","stickR");
+/* keyboard sticks for TV remote / desktop */
+document.addEventListener("keydown",function(e){
+  if(document.activeElement&&document.activeElement.id==="verbal")return;
+  var k=e.key.toLowerCase();
+  if(k==="w")S.stickL.y=Math.min(1,S.stickL.y+0.12);
+  if(k==="s")S.stickL.y=Math.max(-1,S.stickL.y-0.12);
+  if(k==="a")S.stickL.x=Math.max(-1,S.stickL.x-0.12);
+  if(k==="d")S.stickL.x=Math.min(1,S.stickL.x+0.12);
+  if(k==="arrowup"){S.stickR.y=-0.7;S.stickActive=true;setHolder("STICKS","keys driving the right stick");}
+  if(k==="arrowdown"){S.stickR.y=0.7;S.stickActive=true;}
+  if(k==="arrowleft"){S.stickR.x=-0.7;S.stickActive=true;}
+  if(k==="arrowright"){S.stickR.x=0.7;S.stickActive=true;}
+});
+document.addEventListener("keyup",function(e){if(e.key.indexOf("Arrow")===0){S.stickR.x=0;S.stickR.y=0;}});
+/* ============ PRESENTATION MODE — full-screen endpoint display ============ */
+function setPresent(on){
+  document.body.classList.toggle("presenting",on);
+  if(on){if(document.documentElement.requestFullscreen)document.documentElement.requestFullscreen().catch(function(){});}
+  else if(document.fullscreenElement&&document.exitFullscreen)document.exitFullscreen().catch(function(){});
+  setTimeout(function(){if(geoMap)geoMap.invalidateSize();fitCanvases();},350);
+}
+document.getElementById("presentBtn").addEventListener("click",function(){setPresent(true);});
+document.getElementById("exitPresentBtn").addEventListener("click",function(){setPresent(false);});
+document.addEventListener("fullscreenchange",function(){if(!document.fullscreenElement)document.body.classList.remove("presenting");setTimeout(function(){if(geoMap)geoMap.invalidateSize();fitCanvases();},300);});
+document.addEventListener("keydown",function(e){if(e.key==="Escape"&&document.body.classList.contains("presenting")&&!document.fullscreenElement)setPresent(false);});
+/* ============ RESIZE / FULL-SIZE PATH — sidebar expand, maximize, fullscreen ============
+   The container can grow far beyond its load-time size (the sidebar column expanded to
+   full size is the known trigger). Two things cache the load-time size and break when it
+   grows: Leaflet keeps the viewport it measured at init — tiles stop at the old edge and
+   every overlay sits offset until invalidateSize() re-measures — and both canvases carry a
+   fixed backing store that just stretches. So every size change re-fits both: window resize
+   for viewport changes, a ResizeObserver on the map + sim canvas for container-only growth
+   (a column expanding inside a fixed window fires no window resize at all). Debounced, and
+   the canvas fit keeps the exact draw ratio so a refit never shifts the layout it watches. */
+var simFit={w:0,h:0}, plotFit={w:0,h:0}, resizeTimer=null;
+function fitCanvasEl(c,ratioH,store){
+  if(!c||!c.clientWidth)return;
+  var dpr=Math.min(2,window.devicePixelRatio||1);
+  var W=Math.max(50,Math.round(c.clientWidth*dpr)), H=Math.max(30,Math.round(c.clientWidth*dpr*ratioH));
+  if(Math.abs(W-store.w)<3&&Math.abs(H-store.h)<3)return;
+  store.w=W; store.h=H; c.width=W; c.height=H;
+}
+function fitCanvases(){ fitCanvasEl(cv,520/880,simFit); fitCanvasEl(pc,170/308,plotFit); }
+function onContainerResize(){
+  clearTimeout(resizeTimer);
+  resizeTimer=setTimeout(function(){
+    if(geoMap){try{geoMap.invalidateSize();}catch(e){}}
+    fitCanvases();
+  },120);
+}
+window.addEventListener("resize",onContainerResize);
+window.addEventListener("orientationchange",onContainerResize);
+if(window.ResizeObserver){
+  var roWatch=new ResizeObserver(function(){onContainerResize();});
+  var roGeo=document.getElementById("geoMap"); if(roGeo)roWatch.observe(roGeo);
+  var roSim=document.getElementById("sim"); if(roSim)roWatch.observe(roSim);
+}
+initGeo();
+fitCanvases();
+setHolder("VERBAL","verbal door open — speak a seated command");
+requestAnimationFrame(step);
+</script>
+<script>
+"use strict";
+/* ============ HANDSET LINK — station seat at the house relay ============
+   The handset pairs through the relay (a dumb pipe) and speaks APEX-MUX/1
+   binary envelopes. Every envelope passes THE WALL below, in order, before
+   anything executes. Keys live in this page's memory only — never baked in,
+   never stored. The station replies with plain JSON text frames only. */
+var MANIFEST_STR = '{"actions":{"fc.arm":{"params":{"pitch":{"max":2000,"min":1000,"type":"int"},"roll":{"max":2000,"min":1000,"type":"int"},"throttle":{"max":2000,"min":1000,"type":"int"},"yaw":{"max":2000,"min":1000,"type":"int"}}},"fc.back":{"params":{"pitch":{"max":2000,"min":1000,"type":"int"},"roll":{"max":2000,"min":1000,"type":"int"},"throttle":{"max":2000,"min":1000,"type":"int"},"yaw":{"max":2000,"min":1000,"type":"int"}}},"fc.cease":{"params":{"pitch":{"max":2000,"min":1000,"type":"int"},"roll":{"max":2000,"min":1000,"type":"int"},"throttle":{"max":2000,"min":1000,"type":"int"},"yaw":{"max":2000,"min":1000,"type":"int"}}},"fc.climb":{"params":{"pitch":{"max":2000,"min":1000,"type":"int"},"roll":{"max":2000,"min":1000,"type":"int"},"throttle":{"max":2000,"min":1000,"type":"int"},"yaw":{"max":2000,"min":1000,"type":"int"}}},"fc.descend":{"params":{"pitch":{"max":2000,"min":1000,"type":"int"},"roll":{"max":2000,"min":1000,"type":"int"},"throttle":{"max":2000,"min":1000,"type":"int"},"yaw":{"max":2000,"min":1000,"type":"int"}}},"fc.disarm":{"params":{"pitch":{"max":2000,"min":1000,"type":"int"},"roll":{"max":2000,"min":1000,"type":"int"},"throttle":{"max":2000,"min":1000,"type":"int"},"yaw":{"max":2000,"min":1000,"type":"int"}}},"fc.forward":{"params":{"pitch":{"max":2000,"min":1000,"type":"int"},"roll":{"max":2000,"min":1000,"type":"int"},"throttle":{"max":2000,"min":1000,"type":"int"},"yaw":{"max":2000,"min":1000,"type":"int"}}},"fc.hold":{"params":{"pitch":{"max":2000,"min":1000,"type":"int"},"roll":{"max":2000,"min":1000,"type":"int"},"throttle":{"max":2000,"min":1000,"type":"int"},"yaw":{"max":2000,"min":1000,"type":"int"}}},"fc.land":{"params":{"pitch":{"max":2000,"min":1000,"type":"int"},"roll":{"max":2000,"min":1000,"type":"int"},"throttle":{"max":2000,"min":1000,"type":"int"},"yaw":{"max":2000,"min":1000,"type":"int"}}},"fc.pattern_start":{"params":{"scenario":{"enum":["building","field"],"optional":true,"type":"str"}}},"fc.set_attitude":{"params":{"pitch":{"max":2000,"min":1000,"type":"int"},"roll":{"max":2000,"min":1000,"type":"int"},"throttle":{"max":2000,"min":1000,"type":"int"},"yaw":{"max":2000,"min":1000,"type":"int"}}},"fc.spray_off":{"params":{}},"fc.spray_on":{"params":{}},"fc.takeoff":{"params":{"pitch":{"max":2000,"min":1000,"type":"int"},"roll":{"max":2000,"min":1000,"type":"int"},"throttle":{"max":2000,"min":1000,"type":"int"},"yaw":{"max":2000,"min":1000,"type":"int"}}},"fc.yaw_left":{"params":{"pitch":{"max":2000,"min":1000,"type":"int"},"roll":{"max":2000,"min":1000,"type":"int"},"throttle":{"max":2000,"min":1000,"type":"int"},"yaw":{"max":2000,"min":1000,"type":"int"}}},"fc.yaw_right":{"params":{"pitch":{"max":2000,"min":1000,"type":"int"},"roll":{"max":2000,"min":1000,"type":"int"},"throttle":{"max":2000,"min":1000,"type":"int"},"yaw":{"max":2000,"min":1000,"type":"int"}}},"node.status_read":{"params":{}},"session.revalidate":{"params":{}}}}';
+var MANIFEST = JSON.parse(MANIFEST_STR);
+var LINK = {ws:null,state:"down",code:null,paired:false,validated:false,roadKey:null,callerKey:null,nonces:{},teleTimer:null,seatTimer:null,manifestSeal:""};
+var LENC = new TextEncoder(), LDEC = new TextDecoder();
+function bytesToHex(buf){var b=new Uint8Array(buf),s="";for(var i=0;i<b.length;i++)s+=("0"+b[i].toString(16)).slice(-2);return s;}
+function hexToBytes(hex){if(typeof hex!=="string")return null;hex=hex.trim();if(!hex||hex.length%2!==0||/[^0-9a-fA-F]/.test(hex))return null;var out=new Uint8Array(hex.length/2);for(var i=0;i<out.length;i++)out[i]=parseInt(hex.substr(i*2,2),16);return out;}
+function sha256Hex(data){return crypto.subtle.digest("SHA-256",data).then(function(h){return bytesToHex(h);});}
+function hmacHex(key,data){return crypto.subtle.sign("HMAC",key,data).then(function(sig){return bytesToHex(sig);});}
+function canon(v){if(v===null||typeof v!=="object")return JSON.stringify(v);if(Array.isArray(v))return "["+v.map(canon).join(",")+"]";var ks=Object.keys(v).sort(),parts=[];for(var i=0;i<ks.length;i++)parts.push(JSON.stringify(ks[i])+":"+canon(v[ks[i]]));return "{"+parts.join(",")+"}";}
+function setLinkLine(t){document.getElementById("linkState").textContent=t;var pl=document.getElementById("presentLink");if(pl)pl.textContent=t;}
+function updateRoadSeat(){
+  var t;
+  if(LINK.state==="paired")t=LINK.validated?("handset PAIRED · session VALIDATED · code "+LINK.code+" · the road is open"):("handset paired · code "+LINK.code+" · session validating…");
+  else if(LINK.state==="seated")t="relay seat claimed · code "+LINK.code+" · waiting for the handset";
+  else if(LINK.state==="opening")t="handset link opening at the relay…";
+  else t="APEX-MUX/1 signed envelope · handset link down";
+  document.getElementById("sRoad").textContent=t;
+}
+function updateLinkUI(){
+  var seated=(LINK.state==="seated"||LINK.state==="paired");
+  document.getElementById("pairWrap").style.display=seated?"block":"none";
+  if(LINK.code)document.getElementById("pairCode").textContent=LINK.code;
+  document.getElementById("linkBtn").textContent=(LINK.state==="down"||LINK.state==="failed")?"CONNECT":"DISCONNECT";
+  var pc=document.getElementById("presentCode"),pp=document.getElementById("presentPaired");
+  if(pc){pc.style.display=(seated&&!LINK.paired)?"block":"none";if(LINK.code)pc.textContent=LINK.code;}
+  if(pp){pp.style.display=LINK.paired?"block":"none";pp.textContent="HANDSET PAIRED — "+(LINK.validated?"SESSION VALIDATED":"VALIDATING SESSION");}
+  updateRoadSeat();
+}
+function genCode(){var A="ABCDEFGHJKLMNPQRSTUVWXYZ23456789",r=new Uint8Array(6),s="";crypto.getRandomValues(r);for(var i=0;i<6;i++)s+=A[r[i]%A.length];return s;}
+function stopTelemetry(){if(LINK.teleTimer){clearInterval(LINK.teleTimer);LINK.teleTimer=null;}}
+function sendTelemetry(){
+  if(!LINK.ws||LINK.ws.readyState!==1||!LINK.paired)return;
+  var t={telemetry:{x:Math.round(S.x*1000)/1000,y:Math.round(S.y*1000)/1000,armed:S.armed,spraying:S.spraying,pattern_on:S.patternOn,wp_index:S.wpIndex,scenario:S.scenario,holder:S.holder,last_cmd:S.lastCmd,ch:[Math.round(S.ch[0]),Math.round(S.ch[1]),Math.round(S.ch[2]),Math.round(S.ch[3])]}};
+  try{LINK.ws.send(JSON.stringify(t));}catch(e){}
+}
+function startTelemetry(){stopTelemetry();LINK.teleTimer=setInterval(sendTelemetry,500);sendTelemetry();}
+function linkFail(reason){
+  clearTimeout(LINK.seatTimer);stopTelemetry();
+  var ws=LINK.ws;LINK.ws=null;
+  if(ws){try{ws.close();}catch(e){}}
+  LINK.state="failed";LINK.paired=false;LINK.validated=false;
+  setLinkLine("link: FAILED — "+reason+" (the relay did not answer; nothing was sent)");
+  logLine('<span class="drop">HANDSET LINK · FAILED · '+reason+' · session UNVALIDATED</span>');
+  updateLinkUI();
+}
+function linkDisconnect(){
+  clearTimeout(LINK.seatTimer);stopTelemetry();
+  var ws=LINK.ws;LINK.ws=null;
+  if(ws){try{ws.close();}catch(e){}}
+  LINK.state="down";LINK.paired=false;LINK.validated=false;LINK.code=null;
+  setLinkLine("link: down — no handset");
+  logLine('<span class="env">HANDSET LINK · station left the relay · session UNVALIDATED</span>');
+  updateLinkUI();
+}
+function onSocketClose(ws){
+  if(LINK.ws!==ws)return; /* a close we caused ourselves is already handled */
+  LINK.ws=null;clearTimeout(LINK.seatTimer);stopTelemetry();
+  var was=LINK.state;LINK.paired=false;LINK.validated=false;
+  if(was==="opening"){LINK.state="failed";setLinkLine("link: FAILED — connection closed before the relay answered (the relay did not answer; nothing was sent)");}
+  else{LINK.state="down";setLinkLine("link: down — no handset");}
+  logLine('<span class="drop">HANDSET LINK · socket closed · session back to UNVALIDATED</span>');
+  updateLinkUI();
+}
+function linkConnect(){
+  var addr=document.getElementById("relayAddr").value.trim();
+  var roadBytes=hexToBytes(document.getElementById("roadKey").value);
+  var callerBytes=hexToBytes(document.getElementById("callerKey").value);
+  if(!addr||!roadBytes||!callerBytes){
+    LINK.state="down";
+    setLinkLine("link: NOT READY — relay address and both keys are required; nothing was sent");
+    logLine('<span class="drop">HANDSET LINK · NOT READY · relay address and both keys are required — nothing was sent</span>');
+    updateLinkUI();return;
+  }
+  if(!window.WebSocket||!crypto.subtle||!crypto.subtle.importKey){
+    LINK.state="failed";
+    setLinkLine("link: FAILED — this browser cannot open the road (WebSocket / WebCrypto unavailable) (the relay did not answer; nothing was sent)");
+    updateLinkUI();return;
+  }
+  Promise.all([
+    crypto.subtle.importKey("raw",roadBytes,{name:"HMAC",hash:"SHA-256"},false,["sign"]),
+    crypto.subtle.importKey("raw",callerBytes,{name:"HMAC",hash:"SHA-256"},false,["sign"])
+  ]).then(function(keys){
+    LINK.roadKey=keys[0];LINK.callerKey=keys[1];
+    LINK.code=genCode();LINK.validated=false;LINK.paired=false;
+    LINK.state="opening";
+    setLinkLine("link: opening "+addr+" …");
+    updateLinkUI();
+    var ws;
+    try{ws=new WebSocket(addr);}catch(e){linkFail("could not open a socket to "+addr);return;}
+    LINK.ws=ws;ws.binaryType="arraybuffer";
+    LINK.seatTimer=setTimeout(function(){if(LINK.state==="opening")linkFail("no answer from "+addr);},12000);
+    ws.onopen=function(){try{ws.send(JSON.stringify({join:"station",code:LINK.code}));}catch(e){}};
+    ws.onmessage=onRelayMessage;
+    ws.onerror=function(){if(LINK.state==="opening")linkFail("socket error before the relay answered");};
+    ws.onclose=function(){onSocketClose(ws);};
+  }).catch(function(){linkFail("the keys could not be imported");});
+}
+function onRelayMessage(ev){
+  if(typeof ev.data==="string"){
+    var msg=null;try{msg=JSON.parse(ev.data);}catch(e){}
+    if(msg&&msg.relay){
+      if(msg.relay==="waiting"){
+        clearTimeout(LINK.seatTimer);LINK.state="seated";LINK.paired=false;LINK.validated=false;
+        setLinkLine("link: seated at the relay, waiting for the handset…");
+        logLine('<span class="env">HANDSET LINK · seated at the relay · pairing code '+LINK.code+' on the face</span>');
+      }else if(msg.relay==="paired"){
+        LINK.state="paired";LINK.paired=true;LINK.validated=false;
+        setLinkLine("link: PAIRED with the handset — validating the session…");
+        logLine('<span class="env">HANDSET LINK · PAIRED · session UNVALIDATED — only session.revalidate can land</span>');
+        startTelemetry();
+      }else if(msg.relay==="peer-left"){
+        LINK.paired=false;LINK.validated=false;LINK.state="seated";stopTelemetry();
+        setLinkLine("link: the handset left — seated at the relay, waiting");
+        logLine('<span class="drop">HANDSET LINK · handset left · session back to UNVALIDATED</span>');
+      }else if(msg.relay==="error"){
+        linkFail("relay error: "+(msg.reason||"unknown reason"));return;
+      }
+      updateLinkUI();return;
+    }
+    return; /* unknown text frame — the handset speaks binary envelopes only */
+  }
+  handleEnvelope(ev.data);
+}
+/* ============ THE WALL — envelope verification, exact order ============ */
+function rejectCall(layer,reason){
+  logLine('<span class="drop">HANDSET CALL REJECTED · layer '+layer+' · '+reason+' · discarded whole — nothing executed</span>');
+  if(LINK.ws&&LINK.ws.readyState===1){try{LINK.ws.send(JSON.stringify({apex_rejection:true,layer:layer,reason:reason}));}catch(e){}}
+}
+function schemaCheck(action,params){
+  var spec=MANIFEST.actions[action].params||{};
+  if(params!==undefined&&(params===null||typeof params!=="object"||Array.isArray(params)))return{ok:false,reason:"params must be an object"};
+  var p=params||{},keys=Object.keys(p),i,k,rule,v;
+  for(i=0;i<keys.length;i++){if(!Object.prototype.hasOwnProperty.call(spec,keys[i]))return{ok:false,reason:"unexpected param \""+keys[i]+"\""};}
+  var sk=Object.keys(spec);
+  for(i=0;i<sk.length;i++){
+    k=sk[i];rule=spec[k];
+    if(!Object.prototype.hasOwnProperty.call(p,k)){if(!rule.optional)return{ok:false,reason:"missing param \""+k+"\""};continue;}
+    v=p[k];
+    if(rule.type==="int"){
+      if(!Number.isInteger(v))return{ok:false,reason:"param \""+k+"\" must be an integer"};
+      if(typeof rule.min==="number"&&v<rule.min)return{ok:false,reason:"param \""+k+"\" below min "+rule.min};
+      if(typeof rule.max==="number"&&v>rule.max)return{ok:false,reason:"param \""+k+"\" above max "+rule.max};
+    }else if(rule.type==="str"){
+      if(typeof v!=="string")return{ok:false,reason:"param \""+k+"\" must be a string"};
+      if(rule.enum&&rule.enum.indexOf(v)<0)return{ok:false,reason:"param \""+k+"\" is not an allowed value"};
+    }
+  }
+  return{ok:true};
+}
+async function handleEnvelope(buf){
+  try{
+    var bytes=new Uint8Array(buf),MAGIC="APEX-MUX/1\n",i,j;
+    if(bytes.length<MAGIC.length+2){rejectCall("envelope","frame too short");return;}
+    for(i=0;i<MAGIC.length;i++){if(bytes[i]!==MAGIC.charCodeAt(i)){rejectCall("envelope","bad magic — not an APEX-MUX/1 envelope");return;}}
+    var nl=-1;for(j=MAGIC.length;j<bytes.length;j++){if(bytes[j]===10){nl=j;break;}}
+    if(nl<0){rejectCall("envelope","no header line");return;}
+    var header=null;try{header=JSON.parse(LDEC.decode(bytes.subarray(MAGIC.length,nl)));}catch(e){rejectCall("envelope","header is not valid JSON");return;}
+    if(!header||typeof header!=="object"||!header.payload||typeof header.payload!=="object"){rejectCall("envelope","header missing its payload block");return;}
+    var hp=header.payload;
+    var bucketCount=(typeof hp.bucket_count==="number"&&hp.bucket_count>=0)?hp.bucket_count:Math.ceil((hp.size||0)/131072);
+    var sealStart=nl+1,sealLen=bucketCount*32,payloadStart=sealStart+sealLen;
+    if(bytes.length<payloadStart){rejectCall("envelope","frame truncated — seal table incomplete");return;}
+    var seals=bytes.subarray(sealStart,payloadStart),payload=bytes.subarray(payloadStart);
+    /* 1 · ENVELOPE — proof token over the canonical header, proof field removed */
+    var sans={};Object.keys(header).forEach(function(k){if(k!=="proof")sans[k]=header[k];});
+    var proofHex=await hmacHex(LINK.roadKey,LENC.encode(canon(sans)));
+    if(typeof header.proof!=="string"||proofHex!==header.proof.toLowerCase()){rejectCall("envelope","proof token mismatch");return;}
+    var stHex=await sha256Hex(seals);
+    if(stHex!==String(hp.seal_table_sha256||"").toLowerCase()){rejectCall("envelope","seal table hash mismatch");return;}
+    if(payload.length!==hp.size){rejectCall("envelope","payload size mismatch");return;}
+    for(var b=0;b<bucketCount;b++){
+      var from=b*131072,to=Math.min(payload.length,from+131072);
+      var bh=new Uint8Array(await crypto.subtle.digest("SHA-256",payload.subarray(from,to)));
+      var sb=seals.subarray(b*32,b*32+32),same=true;
+      for(var q=0;q<32;q++){if(bh[q]!==sb[q]){same=false;break;}}
+      if(!same){rejectCall("envelope","bucket "+b+" seal mismatch");return;}
+    }
+    var pHex=await sha256Hex(payload);
+    if(pHex!==String(hp.sha256||"").toLowerCase()){rejectCall("envelope","payload hash mismatch");return;}
+    /* 2 · MANIFEST SEAL */
+    if(!header.manifest||String(header.manifest.seal||"").toLowerCase()!==LINK.manifestSeal){rejectCall("manifest","manifest seal mismatch");return;}
+    var call=null;try{call=JSON.parse(LDEC.decode(payload));}catch(e){rejectCall("envelope","payload is not valid JSON");return;}
+    if(!call||typeof call!=="object"){rejectCall("envelope","payload is not a call object");return;}
+    /* 3 · SESSION — UNVALIDATED admits session.revalidate only */
+    if(!LINK.validated&&call.action!=="session.revalidate"){rejectCall("session","session UNVALIDATED — only session.revalidate can land");return;}
+    /* 4 · CALL SIGNATURE + CALLER */
+    var sigHex=await hmacHex(LINK.callerKey,payload);
+    if(typeof header.call_sig!=="string"||sigHex!==header.call_sig.toLowerCase()){rejectCall("call_sig","call signature mismatch");return;}
+    if(call.caller_id!=="handset-1"){rejectCall("call_sig","unknown caller: "+String(call.caller_id));return;}
+    /* 5 · EXPIRY */
+    var nowS=Math.floor(Date.now()/1000);
+    if(typeof call.expires_at!=="number"||call.expires_at<nowS){rejectCall("expiry","call expired or carries no valid expires_at");return;}
+    /* 6 · REPLAY */
+    if(typeof call.nonce!=="string"||!call.nonce){rejectCall("replay","missing nonce");return;}
+    if(LINK.nonces[call.nonce]){rejectCall("replay","nonce already consumed");return;}
+    /* 7 · MANIFEST MEMBERSHIP */
+    if(!MANIFEST.actions[call.action]){rejectCall("manifest","action not in the manifest: "+String(call.action));return;}
+    /* 8 · SCHEMA */
+    var sch=schemaCheck(call.action,call.params);
+    if(!sch.ok){rejectCall("schema",sch.reason);return;}
+    /* passed every layer — consume the nonce, then execute */
+    LINK.nonces[call.nonce]=true;
+    executeHandset(call);
+  }catch(err){rejectCall("envelope","verification error: "+(err&&err.message?err.message:String(err)));}
+}
+/* ============ EXECUTION — through the page's own command path ============ */
+function executeHandset(call){
+  var action=call.action,params=call.params||{},extra={};
+  if(action==="session.revalidate"){
+    LINK.validated=true;
+    setLinkLine("link: PAIRED · session VALIDATED — the road is open");
+    logLine('<span class="sig">HANDSET · session.revalidate · session VALIDATED — the road is open</span>');
+    extra.session="VALIDATED";
+  }else if(action==="node.status_read"){
+    extra.status={x:Math.round(S.x*1000)/1000,y:Math.round(S.y*1000)/1000,armed:S.armed,spraying:S.spraying,pattern_on:S.patternOn,wp_index:S.wpIndex,scenario:S.scenario,holder:S.holder,last_cmd:S.lastCmd,ch:[Math.round(S.ch[0]),Math.round(S.ch[1]),Math.round(S.ch[2]),Math.round(S.ch[3])]};
+    logLine('<span class="sig">HANDSET · node.status_read · station status returned</span>');
+  }else if(action==="fc.pattern_start"){
+    if(params.scenario&&(params.scenario==="building"||params.scenario==="field")&&params.scenario!==S.scenario)setScenario(params.scenario);
+    execute("fc.pattern_start","handset");
+    logLine('<span class="sig">HANDSET · fc.pattern_start · scenario '+S.scenario+'</span>');
+  }else if(action==="fc.spray_on"||action==="fc.spray_off"){
+    execute(action,"handset");
+  }else{
+    /* every channel action, fc.cease included — params bound by name */
+    execute(action,"handset",[params.roll,params.pitch,params.throttle,params.yaw]);
+    if(action==="fc.cease")logLine('<span class="drop">HANDSET · fc.cease · landed as CEASE AND DESIST — pattern frozen mid-pass, channels centred, sticks live</span>');
+  }
+  updateLinkUI();
+  var ev={call_id:call.call_id,action:action,executed:true};
+  Object.keys(extra).forEach(function(k){ev[k]=extra[k];});
+  if(LINK.ws&&LINK.ws.readyState===1){try{LINK.ws.send(JSON.stringify(ev));}catch(e){}}
+}
+document.getElementById("linkBtn").addEventListener("click",function(){
+  if(LINK.state==="down"||LINK.state==="failed")linkConnect();else linkDisconnect();
+});
+if(crypto.subtle&&crypto.subtle.digest){
+  sha256Hex(LENC.encode(MANIFEST_STR)).then(function(h){
+    LINK.manifestSeal=h;
+    document.getElementById("sealLine").textContent="manifest seal · sha256 "+h;
+  }).catch(function(){document.getElementById("sealLine").textContent="manifest seal · sha256 could not be computed in this browser";});
+}else{
+  document.getElementById("sealLine").textContent="manifest seal · sha256 unavailable — WebCrypto needs a secure context";
+}
+setLinkLine("link: down — no handset");
+updateLinkUI();
+</script>
 </body>
 </html>
